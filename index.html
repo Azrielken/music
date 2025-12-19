@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SoundWave | OPM Music Player</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Circular+Std:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<style>
+/* Reset & Base */
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#121212; color:#fff; font-family:'Circular Std', sans-serif; display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+
+/* Sidebar Navigation */
+.sidebar {
+  position:fixed; left:0; top:0; bottom:0; width:240px; background:#000; padding:20px; display:flex; flex-direction:column; z-index:10;
+}
+.logo { font-size:28px; font-weight:700; color:#1ED760; margin-bottom:40px; }
+.nav ul { list-style:none; }
+.nav li { margin-bottom:12px; }
+.nav a {
+  display:flex; align-items:center; gap:16px; color:#b3b3b3; text-decoration:none; font-weight:500; font-size:15px; padding:8px 12px; border-radius:4px; transition:0.3s;
+}
+.nav a:hover, .nav a.active { color:#fff; background:#282828; }
+.nav i { font-size:20px; }
+
+/* Main Content */
+.main-content { margin-left:240px; flex:1; display:flex; flex-direction:column; }
+header { padding:20px 40px; background:linear-gradient(180deg, #1a1a1a 0%, #121212 100%); }
+.section-title { font-size:28px; font-weight:700; margin-bottom:20px; }
+
+/* Top 5 Grid */
+.top5 {
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(180px,1fr)); gap:20px; padding:0 40px 40px;
+}
+.card {
+  background:#181818; border-radius:8px; overflow:hidden; cursor:pointer; position:relative; transition:0.3s;
+}
+.card:hover { background:#282828; transform:scale(1.05); }
+.card img { width:100%; aspect-ratio:1/1; object-fit:cover; }
+.play-overlay {
+  position:absolute; bottom:80px; right:16px; background:#1ED760; width:50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:24px; opacity:0; transition:0.3s; box-shadow:0 8px 16px rgba(0,0,0,0.6);
+}
+.card:hover .play-overlay { opacity:1; transform:translateY(-10px); }
+.card-info { padding:16px; }
+.card-info h4 { font-size:16px; margin-bottom:4px; }
+.card-info p { font-size:14px; color:#b3b3b3; }
+
+/* Playlist Section */
+.playlist-section { padding:0 40px; flex:1; overflow-y:auto; }
+.playlist-table {
+  width:100%; border-collapse:collapse;
+}
+.playlist-table th { text-align:left; color:#b3b3b3; font-weight:500; padding-bottom:12px; font-size:14px; }
+.playlist-table td { padding:12px 0; }
+.song-row {
+  display:grid; grid-template-columns:50px 1fr 1fr 80px; align-items:center; gap:16px; padding:8px 16px; border-radius:4px; transition:0.3s;
+}
+.song-row:hover { background:#282828; }
+.song-index { color:#b3b3b3; text-align:center; }
+.song-title { font-weight:500; }
+.song-artist { color:#b3b3b3; }
+.song-duration { color:#b3b3b3; text-align:right; }
+
+/* Lyrics Panel (Desktop only) */
+.lyrics-panel {
+  position:fixed; right:0; top:0; bottom:90px; width:400px; background:#1a1a1a; padding:40px; overflow-y:auto; display:flex; flex-direction:column; align-items:center; text-align:center;
+}
+.lyrics-panel h3 { font-size:24px; margin-bottom:20px; }
+.lyrics-pre { font-size:18px; line-height:1.8; color:#b3b3b3; white-space:pre-wrap; }
+
+/* Player Bar */
+.player-bar {
+  position:fixed; bottom:0; left:0; right:0; height:90px; background:#181818; border-top:1px solid #282828; display:grid; grid-template-columns:1fr 2fr 1fr; align-items:center; padding:0 20px; z-index:20;
+}
+.current-song { display:flex; align-items:center; gap:16px; }
+.current-song img { width:56px; height:56px; border-radius:4px; }
+.song-details h4 { font-size:14px; }
+.song-details p { font-size:12px; color:#b3b3b3; }
+
+.controls { display:flex; flex-direction:column; align-items:center; gap:8px; }
+.main-controls { display:flex; align-items:center; gap:20px; }
+.main-controls button { background:none; border:none; color:#b3b3b3; font-size:18px; cursor:pointer; }
+.main-controls button:hover { color:#fff; }
+.play-btn { font-size:32px; background:#fff; color:#000; width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+.progress-bar { width:100%; height:4px; background:#404040; border-radius:2px; cursor:pointer; }
+.progress-fill { height:100%; width:0; background:#1ED760; border-radius:2px; }
+
+.volume-controls { display:flex; align-items:center; gap:12px; justify-self:end; }
+.volume-controls i { cursor:pointer; }
+
+/* Responsive */
+@media (max-width:1200px) {
+  .lyrics-panel { display:none; }
+}
+@media (max-width:768px) {
+  .sidebar { width:80px; padding:20px 10px; }
+  .sidebar .nav a span { display:none; }
+  .sidebar .logo { font-size:20px; }
+  .main-content { margin-left:80px; }
+  header, .top5, .playlist-section { padding:0 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="logo">SoundWave</div>
+  <div class="nav">
+    <ul>
+      <li><a href="#" class="active"><i class="fas fa-home"></i><span>Home</span></a></li>
+      <li><a href="#"><i class="fas fa-search"></i><span>Search</span></a></li>
+      <li><a href="#"><i class="fas fa-music"></i><span>Your Library</span></a></li>
+    </ul>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+  <header>
+    <div class="section-title">🇵🇭 Top OPM Hits (December 2025)</div>
+  </header>
+
+  <div class="top5" id="top5"></div>
+
+  <div class="playlist-section">
+    <div class="section-title">🎵 Full Playlist</div>
+    <table class="playlist-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Title</th>
+          <th>Artist</th>
+          <th>Duration</th>
+        </tr>
+      </thead>
+      <tbody id="playlist"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Lyrics Panel -->
+<div class="lyrics-panel">
+  <h3>🎤 Lyrics</h3>
+  <pre class="lyrics-pre" id="lyrics">Select a song to view lyrics</pre>
+</div>
+
+<!-- Player Bar -->
+<div class="player-bar">
+  <div class="current-song">
+    <img id="cover" src="https://via.placeholder.com/56">
+    <div class="song-details">
+      <h4 id="title">No song playing</h4>
+      <p id="artist">---</p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="main-controls">
+      <button onclick="prev()"><i class="fas fa-step-backward"></i></button>
+      <button class="play-btn" onclick="playPause()" id="playBtn"><i class="fas fa-play"></i></button>
+      <button onclick="next()"><i class="fas fa-step-forward"></i></button>
+    </div>
+    <div class="progress-bar" onclick="seek(event)">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <div class="volume-controls">
+    <i class="fas fa-volume-up"></i>
+    <input type="range" min="0" max="1" step="0.01" value="1" onchange="audio.volume=this.value">
+  </div>
+</div>
+
+<audio id="audio" ontimeupdate="updateProgress()" onended="next()"></audio>
+
+<script>
+// Realistic covers from search (high-quality official)
+const songs = [
+  {title:"Buwan", artist:"juan karlos", cover:"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fb/f2/1d/fbf21dfd-ee84-6c68-2598-8fd32c407aac/18UMGIM30827.rgb.jpg/1200x1200bb.jpg", duration:"4:32"},
+  {title:"Mundo", artist:"IV OF SPADES", cover:"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/34/a1/38/34a13831-bc49-e269-e8f6-084c0c5b2815/4895241431630_3000.jpg/1200x1200bb.jpg", duration:"5:18"},
+  {title:"Kathang Isip", artist:"Ben&Ben", cover:"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/9a/b8/5e/9ab85e10-bf98-4ee7-b5b7-1bbfcc4cc3a4/190295825287.jpg/1200x1200bb.jpg", duration:"4:45"},
+  {title:"Tadhana", artist:"Up Dharma Down", cover:"https://i.ytimg.com/vi/AojUQzXL0_A/maxresdefault.jpg", duration:"4:10"},
+  {title:"Ikaw", artist:"Yeng Constantino", cover:"https://i.ytimg.com/vi/b00C1HkgMx4/maxresdefault.jpg", duration:"4:55"}
+];
+
+let current = 0;
+const audio = document.getElementById("audio");
+const playBtn = document.getElementById("playBtn");
+const progressFill = document.getElementById("progressFill");
+
+// Populate Top 5
+const top5 = document.getElementById("top5");
+songs.forEach((s, i) => {
+  top5.innerHTML += `
+    <div class="card" onclick="playSong(${i})">
+      <img src="${s.cover}" alt="${s.title}">
+      <div class="play-overlay"><i class="fas fa-play"></i></div>
+      <div class="card-info">
+        <h4>${s.title}</h4>
+        <p>${s.artist}</p>
+      </div>
+    </div>`;
+});
+
+// Populate Playlist Table
+const playlistBody = document.getElementById("playlist");
+songs.forEach((s, i) => {
+  playlistBody.innerHTML += `
+    <tr class="song-row" onclick="playSong(${i})">
+      <td class="song-index">${i+1}</td>
+      <td class="song-title">${s.title}</td>
+      <td class="song-artist">${s.artist}</td>
+      <td class="song-duration">${s.duration}</td>
+    </tr>`;
+});
+
+function playSong(i) {
+  current = i;
+  const s = songs[i];
+  // For demo: no real audio sources (copyright), so simulate playback
+  audio.src = ""; // No real playback
+  updatePlayer(s);
+  playBtn.innerHTML = '<i class="fas fa-pause"></i>';
+  // Simulate lyrics fetch (placeholder)
+  document.getElementById("lyrics").innerText = `Lyrics for "${s.title}" by ${s.artist}\n\n(Real lyrics would be fetched here)`;
+}
+
+function updatePlayer(s) {
+  document.getElementById("cover").src = s.cover;
+  document.getElementById("title").innerText = s.title;
+  document.getElementById("artist").innerText = s.artist;
+}
+
+function playPause() {
+  if (audio.paused) {
+    audio.play();
+    playBtn.innerHTML = '<i class="fas fa-pause"></i>';
+  } else {
+    audio.pause();
+    playBtn.innerHTML = '<i class="fas fa-play"></i>';
+  }
+}
+
+function next() { playSong((current + 1) % songs.length); }
+function prev() { playSong((current - 1 + songs.length) % songs.length); }
+
+function updateProgress() {
+  if (audio.duration) {
+    progressFill.style.width = (audio.currentTime / audio.duration * 100) + '%';
+  }
+}
+
+function seek(e) {
+  const rect = e.target.getBoundingClientRect();
+  const pos = (e.clientX - rect.left) / rect.width;
+  audio.currentTime = pos * audio.duration;
+}
+
+// Initial load
+updatePlayer({title:"Select a song", artist:"", cover:"https://via.placeholder.com/56"});
+</script>
+
+</body>
+</html>
